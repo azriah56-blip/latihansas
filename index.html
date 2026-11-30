@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ujian Online Aman</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        /* Mencegah tampilan saat halaman dicetak / print-to-PDF */
+        @media print {
+            body {
+                display: none !important;
+            }
+        }
+        #start-container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 420px;
+            width: 90%;
+            box-sizing: border-box;
+        }
+        .logo-school {
+            width: 100px;
+            height: auto;
+            margin-bottom: 15px;
+        }
+        .checkbox-container {
+            margin: 20px 0;
+            text-align: left;
+            font-size: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #fff3cd;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ffeeba;
+        }
+        .checkbox-container input {
+            margin-top: 3px;
+            cursor: pointer;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover:not(:disabled) {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        #exam-container {
+            display: none;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        /* Efek hitam pekat saat pelanggaran terdeteksi agar layar tidak bisa direkam/di-screenshot */
+        .anti-screenshot-blur {
+            filter: blur(25px) brightness(0) !important;
+            pointer-events: none;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        #warning-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 0, 0, 0.95);
+            color: white;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-container">
+        <img src="https://iili.io/CaSW80X.md.png" alt="Logo SMAN 1 Nunukan" class="logo-school">
+        <h2>Ujian Online Resmi</h2>
+        <p><strong>PENTING:</strong> Ujian ini menggunakan sistem keamanan otomatis. Jika Anda keluar dari mode layar penuh, mengambil tangkapan layar, atau membuka aplikasi lain, ujian akan terkunci.</p>
+        
+        <div class="checkbox-container">
+            <input type="checkbox" id="agree-check" onchange="toggleStartButton()">
+            <label for="agree-check">Saya mengerti aturan ujian ini dan siap mematikan seluruh notifikasi demi kelancaran ujian.</label>
+        </div>
+
+        <button id="btn-start" onclick="startExam()" disabled>Mulai Ujian (Layar Penuh)</button>
+    </div>
+
+    <div id="exam-container">
+        <iframe id="exam-iframe" src="https://forms.gle/1Y93W4fCvKJbbQCGA" allow="fullscreen"></iframe>
+    </div>
+
+    <div id="warning-overlay">
+        <h1 id="warning-title">PELANGGARAN TERDETEKSI!</h1>
+        <p id="warning-text">Anda terdeteksi meninggalkan halaman ujian.</p>
+        <p id="violation-counter-text">Jumlah Pelanggaran: <span id="cheat-count">0</span>/15</p>
+        <br>
+        <button id="btn-kembali" onclick="kembaliKeUjian()">Kembali ke Ujian</button>
+    </div>
+
+    <script>
+        let cheatCount = 0;
+        const maxCheats = 15;
+
+        const startContainer = document.getElementById('start-container');
+        const examContainer = document.getElementById('exam-container');
+        const examIframe = document.getElementById('exam-iframe');
+        const warningOverlay = document.getElementById('warning-overlay');
+        const warningTitle = document.getElementById('warning-title');
+        const cheatCountElement = document.getElementById('cheat-count');
+        const warningText = document.getElementById('warning-text');
+        const btnKembali = document.getElementById('btn-kembali');
+        
+        const agreeCheck = document.getElementById('agree-check');
+        const btnStart = document.getElementById('btn-start');
+
+        // Mengaktifkan/nonaktifkan tombol Mulai berdasarkan checkbox
+        function toggleStartButton() {
+            btnStart.disabled = !agreeCheck.checked;
+        }
+
+        function startExam() {
+            // Aktifkan Fullscreen
+            let elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(() => {});
+            } else if (elem.webkitRequestFullscreen) { /* Safari / iOS */
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) {
+                elem.msRequestFullscreen();
+            }
+
+            // Sembunyikan halaman awal, tampilkan halaman ujian
+            startContainer.style.display = 'none';
+            examContainer.style.display = 'block';
+            examContainer.classList.remove('anti-screenshot-blur');
+        }
+
+        // 1. Deteksi Ganti Tab / Pindah Aplikasi / Split Screen / Minimize (Visibility API)
+        // Aman saat peserta mengetik atau menyentuh layar di dalam iframe
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden && examContainer.style.display === 'block') {
+                examContainer.classList.add('anti-screenshot-blur');
+                prosesPelanggaran("Anda terdeteksi keluar dari aplikasi/tab ujian!");
+            }
+        });
+
+        // 2. Deteksi Keluar dari Mode Fullscreen
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
+        function handleFullscreenChange() {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (examContainer.style.display === 'block') {
+                    examContainer.classList.add('anti-screenshot-blur');
+                    prosesPelanggaran("Anda keluar dari mode Layar Penuh (Fullscreen)!");
+                }
+            }
+        }
+
+        // 3. Perlindungan Anti-Screenshot (Hanya mendeteksi tombol screenshot, TIDAK mengganggu typing biasa)
+        document.addEventListener('keyup', function(e) {
+            if (examContainer.style.display === 'block') {
+                if (e.key === 'PrintScreen' || e.keyCode === 44) {
+                    examContainer.classList.add('anti-screenshot-blur');
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText('').catch(() => {});
+                    }
+                    prosesPelanggaran("Tindakan tangkapan layar (Screenshot) dilarang keras!");
+                }
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (examContainer.style.display === 'block') {
+                // Hanya memblokir pintasan screenshot & print, huruf/angka/spasi/backspace tetap bebas diketik
+                const isPrintScreen = (e.key === 'PrintScreen' || e.keyCode === 44);
+                const isWinSnip = (e.metaKey && e.shiftKey && (e.key === 'S' || e.key === 's'));
+                const isMacScreenshot = (e.metaKey && e.shiftKey && ['3', '4', '5'].includes(e.key));
+                const isPrint = ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P'));
+
+                if (isPrintScreen || isWinSnip || isMacScreenshot || isPrint) {
+                    e.preventDefault();
+                    examContainer.classList.add('anti-screenshot-blur');
+                    prosesPelanggaran("Tindakan tangkapan layar (Screenshot) atau cetak halaman dilarang!");
+                }
+            }
+        });
+
+        // Fungsi memproses pelanggaran
+        function prosesPelanggaran(pesan) {
+            // Jika sudah terkunci permanen atau overlay sudah tampil, jangan hitung ganda
+            if (cheatCount >= maxCheats) return;
+
+            cheatCount++;
+            cheatCountElement.innerText = cheatCount;
+            warningText.innerText = pesan;
+            
+            // Tampilkan overlay peringatan
+            warningOverlay.style.display = 'flex';
+
+            if (cheatCount >= maxCheats) {
+                warningTitle.innerText = "UJIAN TERKUNCI";
+                warningText.innerHTML = "<strong style='font-size: 20px; line-height: 1.5;'>BATAS MAKSIMUM PELANGGARAN TELAH DICAPAI. SILAKAN MELAPOR KE PENGAWAS UNTUK MENGIKUTI UJIAN SUSULAN!</strong>";
+                btnKembali.style.display = 'none'; // Sembunyikan tombol kembali
+                examContainer.style.display = 'none'; // Sembunyikan form ujian agar tidak bisa diakses
+            }
+        }
+
+        function kembaliKeUjian() {
+            warningOverlay.style.display = 'none';
+            examContainer.classList.remove('anti-screenshot-blur');
+            startExam(); // Paksa masuk fullscreen lagi
+        }
+
+        // Mencegah Klik Kanan
+        document.addEventListener('contextmenu', event => event.preventDefault());
+    </script>
+</body>
+</html>
